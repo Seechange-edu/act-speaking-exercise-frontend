@@ -47,6 +47,11 @@ on:
         required: false
         type: string
         default: ''
+      summary_variant:
+        description: 'Summary content scope: all, ai-debater, thinking-lab, or turbo-cat'
+        required: false
+        type: string
+        default: all
       scope:
         description: 'single or joint, forcing a (re)write; empty: the release-meta decides'
         required: false
@@ -200,6 +205,7 @@ jobs:
           endDate: ${{ inputs.end_date }}
           outputTag: ${{ inputs.output_tag }}
           summaryMembers: ${{ inputs.summary_members }}
+          summaryVariant: ${{ inputs.summary_variant }}
           openaiKey: ${{ env.CHANGELOG_OPENAI_KEY }}
           model: ${{ env.CHANGELOG_MODEL }}
           summaryModel: ${{ env.CHANGELOG_SUMMARY_MODEL }}

@@ -1,6 +1,6 @@
 name: User changelog summary
 
-run-name: User changelog summary · ${{ github.event.client_payload.start_date }} to ${{ github.event.client_payload.end_date }}
+run-name: User changelog summary · ${{ github.event.client_payload.summary_variant || 'all' }} · ${{ github.event.client_payload.start_date }} to ${{ github.event.client_payload.end_date }}
 
 # Public executor: never upload report artifacts or print their contents here.
 # All report files go to think-and-speak-frontend's private release assets with quiet enabled.
@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-# Serialize the same date range so fixed report names cannot race.
+# Serialize the same date range and scope so fixed report names cannot race.
 concurrency:
-  group: changelog-summary-${{ github.event.client_payload.start_date }}-${{ github.event.client_payload.end_date }}
+  group: changelog-summary-${{ github.event.client_payload.summary_variant || 'all' }}-${{ github.event.client_payload.start_date }}-${{ github.event.client_payload.end_date }}
   cancel-in-progress: false
 
 jobs:
@@ -24,6 +24,7 @@ jobs:
       end_date: ${{ steps.ok.outputs.end_date }}
       output_tag: ${{ steps.ok.outputs.output_tag }}
       summary_members: ${{ steps.ok.outputs.summary_members }}
+      summary_variant: ${{ steps.ok.outputs.summary_variant }}
     steps:
       - name: Check the request
         id: ok
@@ -32,6 +33,7 @@ jobs:
           END_DATE: ${{ github.event.client_payload.end_date }}
           OUTPUT_TAG: ${{ github.event.client_payload.output_tag }}
           SUMMARY_MEMBERS: ${{ github.event.client_payload.summary_members }}
+          SUMMARY_VARIANT: ${{ github.event.client_payload.summary_variant }}
         run: |
           set -euo pipefail
           for VALUE in "$START_DATE" "$END_DATE"; do
@@ -45,6 +47,11 @@ jobs:
           [[ -z "$OUTPUT_TAG" || "$OUTPUT_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || {
             echo '::error::Invalid output tag.'; exit 1;
           }
+          VARIANT="${SUMMARY_VARIANT:-all}"
+          case "$VARIANT" in
+            all|ai-debater|thinking-lab|turbo-cat) ;;
+            *) echo '::error::Unknown AI English Gym summary variant.'; exit 1 ;;
+          esac
           node <<'JS'
           const members = process.env.SUMMARY_MEMBERS ? process.env.SUMMARY_MEMBERS.split(',') : [];
           if (new Set(members).size !== members.length ||
@@ -54,6 +61,7 @@ jobs:
           JS
           {
             echo "summary_members=$SUMMARY_MEMBERS"
+            echo "summary_variant=$VARIANT"
             echo "start_date=$START_DATE"
             echo "end_date=$END_DATE"
             echo "output_tag=$OUTPUT_TAG"
@@ -72,4 +80,5 @@ jobs:
       end_date: ${{ needs.check.outputs.end_date }}
       output_tag: ${{ needs.check.outputs.output_tag }}
       summary_members: ${{ needs.check.outputs.summary_members }}
+      summary_variant: ${{ needs.check.outputs.summary_variant }}
     secrets: inherit
